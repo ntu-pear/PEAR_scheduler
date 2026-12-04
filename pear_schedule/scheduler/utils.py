@@ -3,6 +3,7 @@ import logging
 import pandas as pd
 from typing import Dict, List, Optional, Tuple, Mapping
 from pear_schedule.db_utils.views import PatientsOnlyView, GroupActivitiesOnlyView
+from pear_schedule.scheduler.gapFill import exclusion_end_covers
 
 logger = logging.getLogger(__name__)
 
@@ -126,13 +127,12 @@ def checkActivityExcluded(
             return False
 
         exclusion_end = patientExclusions[activityID]
-        slot_datetime = week_start + datetime.timedelta(days=day_slot)
 
         # if activity exclusion has not yet ended then ignore
         # include current day since it can be unsafe to perform activities on the
         # day exclusion ends (eg remove leg cast then walk same day)
         # NaT is how pandas reads a NULL end date, same as None: no end
-        return exclusion_end is None or pd.isna(exclusion_end) or exclusion_end >= slot_datetime
+        return exclusion_end is None or pd.isna(exclusion_end) or exclusion_end_covers(exclusion_end, week_start, day_slot)
 
 
 def rescheduleActivity(patient_schedule: List, day: int, time: int, potential_slots: List[Tuple[int, int]]) -> Optional[Tuple[int, int]]:

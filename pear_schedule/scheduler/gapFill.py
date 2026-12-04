@@ -180,6 +180,20 @@ def slots_for(min_duration: int, min_activity_duration: int) -> int:
     return max(1, -(-int(min_duration) // int(min_activity_duration)))
 
 
+def exclusion_end_covers(end, week_start: datetime.datetime, day: int) -> bool:
+    """True if an exclusion ending on `end` still applies on that day of the week.
+
+    Compared by date, end day included. The end date arrives as midnight at the start
+    of its day, while week_start carries the time of day Regenerate was pressed, so
+    comparing datetimes left the end day out (an exclusion ending Sat still let the
+    activity in on Sat).
+    """
+    # pd.Timestamp is a datetime too. Never build one from the end date: the "no end"
+    # date, 9999-12-31, is past the last date pandas can hold.
+    end_date = end.date() if isinstance(end, datetime.datetime) else end
+    return end_date >= (week_start + datetime.timedelta(days=day)).date()
+
+
 def is_excluded(activity_id: int, exclusions: Mapping[int, Optional[datetime.datetime]], day: int,
                 week_start: datetime.datetime) -> bool:
     # same as checkActivityExcluded
@@ -187,7 +201,7 @@ def is_excluded(activity_id: int, exclusions: Mapping[int, Optional[datetime.dat
         return False
     end = exclusions[activity_id]
     # NaT is how pandas reads a NULL end date, same as None: no end
-    return end is None or pd.isna(end) or end >= week_start + datetime.timedelta(days=day)
+    return end is None or pd.isna(end) or exclusion_end_covers(end, week_start, day)
 
 
 @dataclass
