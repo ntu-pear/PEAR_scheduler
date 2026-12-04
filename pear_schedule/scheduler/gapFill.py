@@ -180,6 +180,12 @@ def slots_for(min_duration: int, min_activity_duration: int) -> int:
     return max(1, -(-int(min_duration) // int(min_activity_duration)))
 
 
+def exclusion_end_covers(end, week_start: datetime.datetime, day: int) -> bool:
+    # by date so the end day counts, week_start has the time regenerate was pressed
+    end_date = end.date() if isinstance(end, datetime.datetime) else end
+    return end_date >= (week_start + datetime.timedelta(days=day)).date()
+
+
 def is_excluded(activity_id: int, exclusions: Mapping[int, Optional[datetime.datetime]], day: int,
                 week_start: datetime.datetime) -> bool:
     # same as checkActivityExcluded
@@ -187,7 +193,7 @@ def is_excluded(activity_id: int, exclusions: Mapping[int, Optional[datetime.dat
         return False
     end = exclusions[activity_id]
     # NaT is how pandas reads a NULL end date, same as None: no end
-    return end is None or pd.isna(end) or end >= week_start + datetime.timedelta(days=day)
+    return end is None or pd.isna(end) or exclusion_end_covers(end, week_start, day)
 
 
 @dataclass
